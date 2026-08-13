@@ -1,0 +1,27 @@
+# Logs
+*.log
+logs/
+
+# Local config / secrets — never commit
+*.local.ps1
+*.local.json
+config.local.*
+.env
+secrets.*
+*.pfx
+*.pem
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test output
+TestResults/
+coverage.xml
