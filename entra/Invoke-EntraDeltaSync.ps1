@@ -114,9 +114,8 @@ if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Users)) {
     return
 }
 
-try {
-    $null = Get-MgContext -ErrorAction Stop
-} catch {
+# Get-MgContext returns nothing (it does not throw) when there is no session
+if (-not (Get-MgContext -ErrorAction SilentlyContinue)) {
     Write-Log "Not connected to Graph. Run: Connect-MgGraph -Scopes 'User.Read.All'" WARN
     return
 }
@@ -124,7 +123,7 @@ try {
 Write-Log "Polling Graph for $VerifyUser (up to $TimeoutSeconds s)..."
 $elapsed  = 0
 $interval = 10
-$syncTriggeredAt = (Get-Date).AddSeconds(-30)  # give a little slack
+$syncTriggeredAt = [datetime]::UtcNow.AddSeconds(-30)  # Graph returns UTC; give a little slack
 
 while ($elapsed -lt $TimeoutSeconds) {
     Start-Sleep -Seconds $interval
