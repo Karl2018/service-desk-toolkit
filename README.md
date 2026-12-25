@@ -58,7 +58,7 @@ FAIL   Primary Refresh Token    No PRT for the user running this script
 - **Safe by default.** `Get-` scripts only read. Everything else supports `-WhatIf`.
 - **Reversible where possible.** The update repair renames folders rather than deleting them. The Teams script saves the logs first.
 - **Ticket-ready.** Output is made to be pasted into a ticket.
-- **Tested.** Every change is linted and tested on Windows. The client scripts also run for real on a clean Windows machine. Microsoft 365 commands are simulated in the tests, so try those in a test tenant first.
+- **Tested.** Every change is linted and tested on Windows. The health check and update cache reset also run for real on a clean Windows Server machine. Microsoft 365 commands are simulated in the tests, so try those in a test tenant first.
 
 ## Getting started
 
