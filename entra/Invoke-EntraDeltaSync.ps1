@@ -110,7 +110,7 @@ try {
 if (-not $VerifyUser) { return }
 
 if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Users)) {
-    Write-Log "Microsoft.Graph.Users module not installed — skipping verification." WARN
+    Write-Log "Microsoft.Graph.Users module not installed - skipping verification." WARN
     return
 }
 
@@ -136,7 +136,8 @@ while ($elapsed -lt $TimeoutSeconds) {
             return
         }
     } catch {
-        # User might not yet exist in Entra ID — keep polling until timeout
+        # User might not yet exist in Entra ID - keep polling until timeout
+        Write-Verbose "Not found yet: $_"
     }
 }
 

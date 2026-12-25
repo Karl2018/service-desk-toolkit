@@ -168,10 +168,10 @@ if ($PSCmdlet.ShouldProcess($Mailbox, $action)) {
             }
 
             if ($existing) {
-                Write-Log "Existing entry found — using Set-MailboxFolderPermission"
+                Write-Log "Existing entry found - using Set-MailboxFolderPermission"
                 Set-MailboxFolderPermission -Identity $folderPath -User $targetIdentity -AccessRights $rights -ErrorAction Stop
             } else {
-                Write-Log "No existing entry — using Add-MailboxFolderPermission"
+                Write-Log "No existing entry - using Add-MailboxFolderPermission"
                 Add-MailboxFolderPermission -Identity $folderPath -User $targetIdentity -AccessRights $rights -ErrorAction Stop
             }
             Write-Log "Set $targetIdentity to $rights on $folderPath" SUCCESS

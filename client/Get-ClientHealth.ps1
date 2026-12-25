@@ -43,7 +43,7 @@ param(
     [switch]$SkipNetwork
 )
 
-function New-Result {
+function Format-Result {
     param([string]$Check, [string]$Status, [string]$Detail, [string]$NextStep = '')
     [pscustomobject]@{ Check = $Check; Status = $Status; Detail = $Detail; NextStep = $NextStep }
 }
@@ -51,7 +51,7 @@ function New-Result {
 function Invoke-Check {
     param([string]$Name, [scriptblock]$Script)
     try { & $Script }
-    catch { New-Result $Name 'UNKNOWN' "Check could not run: $($_.Exception.Message)" }
+    catch { Format-Result $Name 'UNKNOWN' "Check could not run: $($_.Exception.Message)" }
 }
 
 # --- Windows version ---
@@ -71,7 +71,7 @@ Invoke-Check 'Windows version' {
 
     # Servers and LTSC share build numbers with client releases but have their own lifecycles
     if ($os.ProductType -ne 1 -or $os.Caption -match 'LTSC' -or -not $endDates.ContainsKey($build)) {
-        New-Result 'Windows version' 'INFO' $label 'Check the end date on the Windows release health page.'
+        Format-Result 'Windows version' 'INFO' $label 'Check the end date on the Windows release health page.'
         return
     }
 
@@ -80,11 +80,11 @@ Invoke-Check 'Windows version' {
     $endText = $end.ToString('yyyy-MM-dd')
 
     if ((Get-Date).Date -gt $end) {
-        New-Result 'Windows version' 'FAIL' "$label - updates ended $endText" 'Upgrade to a supported version (or confirm ESU enrolment on Windows 10).'
+        Format-Result 'Windows version' 'FAIL' "$label - updates ended $endText" 'Upgrade to a supported version (or confirm ESU enrolment on Windows 10).'
     } elseif ((Get-Date).Date -gt $end.AddDays(-90)) {
-        New-Result 'Windows version' 'WARN' "$label - updates end $endText" 'Plan the feature update.'
+        Format-Result 'Windows version' 'WARN' "$label - updates end $endText" 'Plan the feature update.'
     } else {
-        New-Result 'Windows version' 'OK' "$label - updates until $endText"
+        Format-Result 'Windows version' 'OK' "$label - updates until $endText"
     }
 }
 
@@ -94,9 +94,9 @@ Invoke-Check 'Uptime' {
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
     $days = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalDays, 1)
     if ($days -gt 7) {
-        New-Result 'Uptime' 'WARN' "$days days since last boot" 'Use Restart. Shut down does not reset uptime when Fast Startup is on.'
+        Format-Result 'Uptime' 'WARN' "$days days since last boot" 'Use Restart. Shut down does not reset uptime when Fast Startup is on.'
     } else {
-        New-Result 'Uptime' 'OK' "$days days since last boot"
+        Format-Result 'Uptime' 'OK' "$days days since last boot"
     }
 }
 
@@ -109,8 +109,8 @@ Invoke-Check 'Pending reboot' {
     $sm = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction SilentlyContinue
     if ($sm.PendingFileRenameOperations) { $reasons += 'pending file renames' }
 
-    if ($reasons) { New-Result 'Pending reboot' 'WARN' ($reasons -join ', ') 'Restart before troubleshooting further.' }
-    else { New-Result 'Pending reboot' 'OK' 'None' }
+    if ($reasons) { Format-Result 'Pending reboot' 'WARN' ($reasons -join ', ') 'Restart before troubleshooting further.' }
+    else { Format-Result 'Pending reboot' 'OK' 'None' }
 }
 
 # --- Disk space ---
@@ -120,9 +120,9 @@ Invoke-Check 'System drive space' {
     if (-not $disk) { throw "Drive $env:SystemDrive not found." }
     $free = [math]::Round($disk.FreeSpace / 1GB, 1)
     $detail = "$free GB free of $([math]::Round($disk.Size / 1GB)) GB"
-    if     ($free -lt 5)  { New-Result 'System drive space' 'FAIL' $detail 'Free space now: Settings > System > Storage > Cleanup recommendations.' }
-    elseif ($free -lt 20) { New-Result 'System drive space' 'WARN' $detail 'Feature updates may fail. Run Cleanup recommendations.' }
-    else                  { New-Result 'System drive space' 'OK' $detail }
+    if     ($free -lt 5)  { Format-Result 'System drive space' 'FAIL' $detail 'Free space now: Settings > System > Storage > Cleanup recommendations.' }
+    elseif ($free -lt 20) { Format-Result 'System drive space' 'WARN' $detail 'Feature updates may fail. Run Cleanup recommendations.' }
+    else                  { Format-Result 'System drive space' 'OK' $detail }
 }
 
 # --- Problem devices ---
@@ -133,8 +133,8 @@ Invoke-Check 'Devices' {
         Where-Object { $_.ConfigManagerErrorCode -notin 22, 45 })
     if ($bad) {
         $names = ($bad | ForEach-Object { "$($_.Name) (code $($_.ConfigManagerErrorCode))" }) -join '; '
-        New-Result 'Devices' 'WARN' $names 'Install the driver from the PC manufacturer.'
-    } else { New-Result 'Devices' 'OK' 'No device errors' }
+        Format-Result 'Devices' 'WARN' $names 'Install the driver from the PC manufacturer.'
+    } else { Format-Result 'Devices' 'OK' 'No device errors' }
 }
 
 # --- Network ---
@@ -144,15 +144,15 @@ if (-not $SkipNetwork) {
         Invoke-Check "Network: $endpoint" {
             try { $null = [System.Net.Dns]::GetHostAddresses($endpoint) }
             catch {
-                New-Result "Network: $endpoint" 'FAIL' 'DNS lookup failed' 'Check DNS servers and VPN, then ipconfig /flushdns.'
+                Format-Result "Network: $endpoint" 'FAIL' 'DNS lookup failed' 'Check DNS servers and VPN, then ipconfig /flushdns.'
                 return
             }
             $client = New-Object System.Net.Sockets.TcpClient
             try {
                 $connected = $false
                 try { $connected = $client.ConnectAsync($endpoint, 443).Wait(5000) } catch { $connected = $false }
-                if ($connected) { New-Result "Network: $endpoint" 'OK' 'DNS and TCP 443 good' }
-                else { New-Result "Network: $endpoint" 'WARN' 'DNS good, no direct TCP 443' 'Expected behind an explicit proxy. Otherwise check firewall or VPN.' }
+                if ($connected) { Format-Result "Network: $endpoint" 'OK' 'DNS and TCP 443 good' }
+                else { Format-Result "Network: $endpoint" 'WARN' 'DNS good, no direct TCP 443' 'Expected behind an explicit proxy. Otherwise check firewall or VPN.' }
             } finally { $client.Dispose() }
         }
     }
@@ -173,21 +173,21 @@ Invoke-Check 'Entra device' {
             elseif ($state.DomainJoined -eq 'YES') { 'AD domain joined only' }
             elseif ($state.WorkplaceJoined -eq 'YES') { 'Entra registered' }
             else { 'Not joined' }
-    New-Result 'Entra join' 'INFO' $join
+    Format-Result 'Entra join' 'INFO' $join
 
     if ($state.AzureAdJoined -ne 'YES') { return }
 
     if ($state.DeviceAuthStatus) {
-        if ($state.DeviceAuthStatus -eq 'SUCCESS') { New-Result 'Entra device health' 'OK' 'SUCCESS' }
-        else { New-Result 'Entra device health' 'FAIL' $state.DeviceAuthStatus 'Check the device exists and is enabled in Entra. See docs/troubleshooting.md, Sign-in.' }
+        if ($state.DeviceAuthStatus -eq 'SUCCESS') { Format-Result 'Entra device health' 'OK' 'SUCCESS' }
+        else { Format-Result 'Entra device health' 'FAIL' $state.DeviceAuthStatus 'Check the device exists and is enabled in Entra. See docs/troubleshooting.md, Sign-in.' }
     }
 
     if ($state.AzureAdPrt -eq 'YES') {
-        New-Result 'Primary Refresh Token' 'OK' "Updated $($state.AzureAdPrtUpdateTime)"
+        Format-Result 'Primary Refresh Token' 'OK' "Updated $($state.AzureAdPrtUpdateTime)"
     } else {
         $detail = 'No PRT for the user running this script'
         if ($state.ContainsKey('Attempt Status')) { $detail += " (attempt status $($state['Attempt Status']))" }
-        New-Result 'Primary Refresh Token' 'FAIL' $detail 'Confirm this ran as the affected user, then lock and unlock with internet access and re-check.'
+        Format-Result 'Primary Refresh Token' 'FAIL' $detail 'Confirm this ran as the affected user, then lock and unlock with internet access and re-check.'
     }
 }
 
@@ -197,7 +197,7 @@ Invoke-Check 'Secure Boot certificates' {
     $base = 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot'
     $enabled = (Get-ItemProperty "$base\State" -ErrorAction SilentlyContinue).UEFISecureBootEnabled
     if ($enabled -ne 1) {
-        New-Result 'Secure Boot certificates' 'WARN' 'Secure Boot is off or not supported' 'Suspend BitLocker before changing firmware settings.'
+        Format-Result 'Secure Boot certificates' 'WARN' 'Secure Boot is off or not supported' 'Suspend BitLocker before changing firmware settings.'
         return
     }
 
@@ -207,11 +207,11 @@ Invoke-Check 'Secure Boot certificates' {
     if (-not $status) { $status = (Get-ItemProperty $base -ErrorAction SilentlyContinue).UEFICA2023Status }
     $fault = $servicing.UEFICA2023Error
 
-    if ($fault) { New-Result 'Secure Boot certificates' 'FAIL' "Status '$status', error $fault" 'Update the BIOS/UEFI, then check System log events 1795, 1801 and 1803.' }
-    elseif ($status -eq 'Updated') { New-Result 'Secure Boot certificates' 'OK' '2023 certificates applied' }
+    if ($fault) { Format-Result 'Secure Boot certificates' 'FAIL' "Status '$status', error $fault" 'Update the BIOS/UEFI, then check System log events 1795, 1801 and 1803.' }
+    elseif ($status -eq 'Updated') { Format-Result 'Secure Boot certificates' 'OK' '2023 certificates applied' }
     else {
         if (-not $status) { $status = 'not reported' }
-        New-Result 'Secure Boot certificates' 'WARN' "2023 certificates: $status" 'Install OEM firmware and Windows updates, restart, re-check.'
+        Format-Result 'Secure Boot certificates' 'WARN' "2023 certificates: $status" 'Install OEM firmware and Windows updates, restart, re-check.'
     }
 }
 
@@ -231,6 +231,6 @@ Invoke-Check 'Stability (7 days)' {
     }
     if ($events) {
         $summary = ($events | Group-Object ProviderName, Id | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; '
-        New-Result 'Stability (7 days)' 'WARN' $summary 'See docs/troubleshooting.md, Crashes and slow PCs.'
-    } else { New-Result 'Stability (7 days)' 'OK' 'No crashes or disk errors logged' }
+        Format-Result 'Stability (7 days)' 'WARN' $summary 'See docs/troubleshooting.md, Crashes and slow PCs.'
+    } else { Format-Result 'Stability (7 days)' 'OK' 'No crashes or disk errors logged' }
 }

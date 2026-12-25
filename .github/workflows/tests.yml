@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test (PowerShell 7)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $issues = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 | Where-Object ScriptName -notlike '*.Tests.ps1'
+          $issues | Format-Table ScriptName, Line, RuleName, Message -Wrap | Out-String -Width 200
+          if ($issues) { exit 1 }
+      - name: Pester
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.0
+          Invoke-Pester -Path ./tests -Output Detailed -CI
+
+  windows-powershell:
+    name: Run client scripts (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Health check
+        shell: powershell
+        run: |
+          $rows = .\client\Get-ClientHealth.ps1
+          $rows | Format-Table -Wrap | Out-String -Width 200
+          $unknown = @($rows | Where-Object Status -eq 'UNKNOWN')
+          if (-not $rows -or $unknown) { throw "Checks that could not run: $($unknown.Check -join ', ')" }
+      - name: Windows Update cache reset
+        shell: powershell
+        run: |
+          .\client\Repair-WindowsUpdate.ps1 -SkipImageRepair
+          if (-not (Get-Item "$env:SystemRoot\SoftwareDistribution.*.old" -ErrorAction SilentlyContinue)) { throw 'SoftwareDistribution was not renamed' }
+          if (-not (Get-Item "$env:SystemRoot\System32\catroot2.*.old" -ErrorAction SilentlyContinue)) { throw 'catroot2 was not renamed' }
