@@ -88,9 +88,8 @@ if (-not (Get-Module -ListAvailable -Name ExchangeOnlineManagement)) {
     return
 }
 
-try {
-    $null = Get-ConnectionInformation -ErrorAction Stop
-} catch {
+# Get-ConnectionInformation returns nothing (it does not throw) when there is no session
+if (-not (Get-ConnectionInformation -ErrorAction SilentlyContinue)) {
     Write-Log "Not connected to Exchange Online. Run: Connect-ExchangeOnline" ERROR
     return
 }
