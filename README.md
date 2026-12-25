@@ -1,47 +1,82 @@
-# service-desk-toolkit
+# Service Desk Toolkit
 
-PowerShell scripts I actually use on the service desk, cleaned up and made repeatable. Focused on Microsoft 365 / Entra ID / Exchange Online / AD Sync and the Windows PCs that use them.
+[![Tests](https://github.com/Karl2018/service-desk-toolkit/actions/workflows/tests.yml/badge.svg)](https://github.com/Karl2018/service-desk-toolkit/actions/workflows/tests.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-Written to be safe against production tenants: everything that changes something supports `-WhatIf` and logs what it's doing, and output is made to be pasted into the ticket.
+PowerShell tools and step-by-step runbooks for the tickets a service desk sees every day, across Microsoft 365, Entra ID, Exchange Online and Windows 11.
 
-## Start here
+By **Karl McKay-Ritchie** · [karlmckay-ritchie.com](https://karlmckay-ritchie.com)
 
-- **[Troubleshooting runbook](docs/troubleshooting.md)**: step-by-step fixes for sign-in, Outlook, Teams, Office, OneDrive, Windows Update, network, crashes, BitLocker, printing and suspected compromise.
-- **[Microsoft changes that cause tickets](docs/microsoft-changes.md)**: current deadlines and retirements.
+## What this covers
 
-## What's inside
-
-| Script | Purpose |
+| Area | In this repo |
 |---|---|
-| [`client/Get-ClientHealth.ps1`](client/Get-ClientHealth.ps1) | Read-only first look at a Windows PC: support status, disk, reboot, network, Entra token, Secure Boot certificates, crashes. |
-| [`client/Clear-TeamsCache.ps1`](client/Clear-TeamsCache.ps1) | Clear the new Teams cache for the current user, saving the logs first. |
-| [`client/Repair-WindowsUpdate.ps1`](client/Repair-WindowsUpdate.ps1) | Run DISM and SFC, then reset the Windows Update cache. |
-| [`entra/Get-SignInTriage.ps1`](entra/Get-SignInTriage.ps1) | Read-only: account state and recent failed sign-ins, with common error codes explained. |
-| [`entra/Invoke-EntraDeltaSync.ps1`](entra/Invoke-EntraDeltaSync.ps1) | Trigger a delta sync on the Entra Connect server, optionally verify a specific user landed in the cloud. |
-| [`exchange/Set-CalendarSharing.ps1`](exchange/Set-CalendarSharing.ps1) | Grant, change, or revoke calendar permissions on a user's mailbox. Handles non-English folder names and `Add-` vs `Set-` correctly. |
+| **Identity and access** | [Sign-in failure triage](entra/Get-SignInTriage.ps1), [Entra Connect sync](entra/Invoke-EntraDeltaSync.ps1), MFA and Conditional Access steps |
+| **Microsoft 365** | [Calendar permissions](exchange/Set-CalendarSharing.ps1), [Teams cache](client/Clear-TeamsCache.ps1), Outlook, OneDrive and activation steps |
+| **Windows support** | [PC health check](client/Get-ClientHealth.ps1), [Windows Update repair](client/Repair-WindowsUpdate.ps1), BitLocker and Secure Boot steps |
+| **Security** | Identity checks before resets, suspected compromise steps, `-WhatIf` before changes |
+| **Documentation** | [Troubleshooting runbook](docs/troubleshooting.md), [upcoming Microsoft changes](docs/microsoft-changes.md) |
+| **Automation** | [Pester tests](tests/Toolkit.Tests.ps1) and linting on Windows for every change |
 
-## Prerequisites
+## Common fixes
 
-- PowerShell 7+ for the Entra and Exchange scripts. The `client` scripts also run in the built-in Windows PowerShell 5.1.
-- `ExchangeOnlineManagement` module + active `Connect-ExchangeOnline` session — for the Exchange scripts
-- WinRM access to the Entra Connect server if triggering sync remotely
-- `Microsoft.Graph.Users` module + `Connect-MgGraph` session — for sync verification and sign-in triage
-- `Microsoft.Graph.Reports` module, the `AuditLog.Read.All` scope and Entra ID P1 or P2: for sign-in triage
+| Ticket | First steps |
+|---|---|
+| **"I can't sign in"** | Verify the caller. Run `Get-SignInTriage.ps1`, then act on the error code. [Steps](docs/troubleshooting.md#sign-in-and-mfa) |
+| **"I've got a new phone and MFA won't work"** | Verify the caller. Issue a Temporary Access Pass, re-register, remove the old method. [Steps](docs/troubleshooting.md#sign-in-and-mfa) |
+| **"Outlook won't open"** | Try Outlook on the web. Classic: `outlook.exe /safe`, then add-ins. New: Repair, then Reset. [Steps](docs/troubleshooting.md#outlook-and-email) |
+| **"Teams is blank"** | Try the web version. If only the app fails, run `Clear-TeamsCache.ps1`. [Steps](docs/troubleshooting.md#teams) |
+| **"Updates keep failing"** | Restart, check for a known issue, then run `Repair-WindowsUpdate.ps1`. [Steps](docs/troubleshooting.md#windows-update) |
+| **"My PC is slow"** | Run `Get-ClientHealth.ps1`: uptime, disk space, pending restart, recent crashes. [Steps](docs/troubleshooting.md#crashes-and-slow-pcs) |
+| **"No internet" or VPN down** | `ipconfig /all`, then gateway, DNS and port 443 in that order. [Steps](docs/troubleshooting.md#network-wi-fi-and-vpn) |
+| **"I keep getting MFA prompts I didn't ask for"** | Treat it as a security incident. [Steps](docs/troubleshooting.md#suspected-compromise) |
 
-## Running
+## See it work
 
-Every script has full comment-based help:
+One command gives a first look at a PC, with a next step for each problem:
 
 ```powershell
+.\client\Get-ClientHealth.ps1 | Format-Table Status, Check, Detail
+```
+
+Example output (illustrative):
+
+```text
+Status Check                    Detail
+------ -----                    ------
+FAIL   Windows version          Microsoft Windows 11 Pro build 26100 - updates ended 2026-10-13
+WARN   Uptime                   9 days since last boot
+OK     Pending reboot           None
+WARN   System drive space       12 GB free of 256 GB
+INFO   Entra join               Entra joined
+OK     Entra device health      SUCCESS
+FAIL   Primary Refresh Token    No PRT for the user running this script
+```
+
+## How it's built
+
+- **Safe by default.** `Get-` scripts only read. Everything else supports `-WhatIf`.
+- **Reversible where possible.** The update repair renames folders rather than deleting them. The Teams script saves the logs first.
+- **Ticket-ready.** Output is made to be pasted into a ticket.
+- **Tested.** Every change is linted and tested on Windows. The health check and update cache reset also run for real on a clean Windows Server machine. Microsoft 365 commands are simulated in the tests, so try those in a test tenant first.
+
+## Getting started
+
+```powershell
+git clone https://github.com/Karl2018/service-desk-toolkit.git
+cd service-desk-toolkit
 Get-Help .\exchange\Set-CalendarSharing.ps1 -Full
 ```
 
-The `Get-` scripts only read. Every other script supports `-WhatIf`. Use `-WhatIf` first on anything you haven't run before.
+| Scripts | Need |
+|---|---|
+| `client` | Windows PowerShell 5.1 (built in) or PowerShell 7 |
+| `exchange` | PowerShell 7, `ExchangeOnlineManagement`, and a `Connect-ExchangeOnline` session |
+| `entra\Invoke-EntraDeltaSync.ps1` | PowerShell 7, and WinRM access to the Entra Connect server if run remotely. `-VerifyUser` also needs `Microsoft.Graph.Users` |
+| `entra\Get-SignInTriage.ps1` | PowerShell 7, `Microsoft.Graph.Users`, `Microsoft.Graph.Reports`, the `User.Read.All` and `AuditLog.Read.All` scopes, and Entra ID P1 or P2 |
 
-## Safety
+These scripts change live tenants and PCs. Read the help and use `-WhatIf` before running one for the first time.
 
-Apart from the `Get-` scripts, these change live tenants and PCs. Nothing here is idempotent — running it does the thing. Read the help, use `-WhatIf`, and know what you're changing before you commit to it.
+## Licence
 
-## Author
-
-Karl McKay-Ritchie — [karlmckay-ritchie.com](https://karlmckay-ritchie.com)
+[MIT](LICENSE)
