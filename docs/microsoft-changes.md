@@ -1,10 +1,10 @@
 # Microsoft changes that cause tickets
 
-Checked **25 December 2026**. Microsoft moves these dates often, so confirm on the linked page before acting.
+Checked **25 December 2027**. Microsoft moves these dates often, so confirm on the linked page before acting.
 
 | Change | Date | What users see | Do |
 |---|---|---|---|
-| **SMTP AUTH with a password** off by default for existing tenants | End of December 2026 | Scanners, printers and apps stop sending | Move to OAuth or a relay connector. Admins can turn it back on for now; the final removal date is due to be announced in the second half of 2027. [Timeline](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835) |
+| **SMTP AUTH with a password** switched off by default | Gradual rollout from late January 2027 | Scanners, printers and apps stop sending | Find affected accounts in the SMTP AUTH Clients Submission report, then move to OAuth or a relay connector. Exemptions (up to 50 mailboxes) last until 31 March 2027. [Reminder](https://techcommunity.microsoft.com/blog/exchange/reminder-smtp-auth-basic-authentication-will-be-disabled-by-default-soon/4583078) |
 | **Exchange Web Services** switched off in Exchange Online | Phased from October 2026, fully off April 2027 | Older mail, calendar and room-booking apps fail | Ask the vendor for a Microsoft Graph version. [Details](https://learn.microsoft.com/exchange/clients-and-mobile-in-exchange-online/deprecation-of-ews-exchange-online) |
 | **Entra Connect Sync** needs 2.6.84.0 or later, plus application-based authentication | 7 April 2027 | All directory sync stops | Upgrade to the latest version. 2.6.92.0 was current in September 2026 and fixes faults in 2.6.84.0 and 2.6.91.0. [Version history](https://learn.microsoft.com/entra/identity/hybrid/connect/reference-connect-version-history) |
 | **`Connect-ExchangeOnline -Credential`** removed | Module versions released from December 2026 | Unattended scripts fail after a module update | Interactive sign-in, or certificate or managed identity for automation. [Announcement](https://techcommunity.microsoft.com/blog/exchange/deprecation-of-the-credential-parameter-in-exchange-online-powershell/4494584) |
